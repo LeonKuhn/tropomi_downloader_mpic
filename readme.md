@@ -5,7 +5,13 @@ structure.
 
 ## Installation
 
-Requires Python 3.12 or newer. Clone this repository and install the package and its dependencies:
+Requires Python 3.12 or newer. Install via pip:
+
+```bash
+pip install tropomi-downloader-mpic
+```
+
+Alternatively, you may clone this repository and install the package and its dependencies:
 
 ```bash
 git clone https://github.com/LeonKuhn/tropomi_downloader_mpic.git
