@@ -13,19 +13,25 @@ from urllib.parse import unquote, urlsplit
 import earthaccess
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 
-DEFAULT_DATASET_VERSION = "2"
 DEFAULT_THREADS = 1
 OUTPUT_DIR_TEMPLATE = "{level}/{product}/{mode}/{year}/{month}/{day}"  # Relative to --output_dir. Date fields refer to the granule sensing start.
 
 def granule_subdirectory(filename):
     """
-    Given the filename of a S5P granule, return the corresponding directory tree relative to --output_dir specified through argparse
+    Return the relative directory for a TROPOMI or TEMPO L2 granule.
     """
 
     # Accept paths and URLs as well as filenames; NASA links may use lowercase.
     basename = Path(unquote(urlsplit(str(filename)).path)).name.upper()
 
-    # Extract the relevant fields (level, product, etc.) using a regex
+    # Separate TEMPO collections and versions by UTC sensing date.
+    tempo = re.match(r"^(?P<collection>TEMPO_[A-Z0-9_]+_L2(?:_NRT)?)_(?P<version>V[0-9]+)_"
+                     r"(?P<start>\d{8}T\d{6})Z_", basename)
+    if tempo:
+        start = datetime.strptime(tempo["start"], "%Y%m%dT%H%M%S")
+        return Path("L2", tempo["collection"], tempo["version"], start.strftime("%Y/%m/%d"))
+
+    # TROPOMI files encode the processing mode before the product.
     match = re.match(
         r"^S5P_(?P<mode>[A-Z0-9]+)_+(?P<level>L[12]B?)_+"
         r"(?P<product>[A-Z0-9_]+?)_+(?P<start>\d{8}T\d{6})_",
@@ -70,11 +76,11 @@ def _as_date(value, name):
 def download(
     product: str,
     *,
+    dataset_version: str,
     output_dir: str | Path = ".",
     date: str | Date | None = None,
     date_start: str | Date | None = None,
     date_end: str | Date | None = None,
-    dataset_version: str = DEFAULT_DATASET_VERSION,
     threads: int = DEFAULT_THREADS,
 ):
     """
@@ -197,17 +203,17 @@ def main(argv=None):
     Parse CLI arguments and download granules without interactive prompts.
     """
 
-    parser = argparse.ArgumentParser(description="Download TROPOMI granules from NASA Earthdata.")
-    parser.add_argument("product", help="Earthdata product short name (e.g. 'S5P_L2__NO2____HiR')")
+    parser = argparse.ArgumentParser(description="Download TROPOMI or TEMPO L2 granules from NASA Earthdata.")
+    parser.add_argument("product", help="Earthdata product short name (e.g. 'S5P_L2__NO2____HiR' or 'TEMPO_NO2_L2')")
     parser.add_argument("--date", "-d", type=Date.fromisoformat, help="Single day to download (YYYY-MM-DD); use instead of --date_start and --date_end")
     parser.add_argument("--date_start", "-s", type=Date.fromisoformat, help="First day to include (YYYY-MM-DD)")
     parser.add_argument("--date_end", "-e", type=Date.fromisoformat, help="Last day to include (YYYY-MM-DD)")
-    parser.add_argument("--dataset_version", "-v", default=DEFAULT_DATASET_VERSION, help="Dataset version (default: %(default)s)")
+    parser.add_argument("--dataset_version", "-v", required=True, help="Earthdata dataset version")
     parser.add_argument("--output_dir", "-o", type=Path, default=Path("."), help="Root directory for the inferred product/date directory structure (default: current working directory)")
     parser.add_argument("--threads", type=int, default=DEFAULT_THREADS, help="Number of download threads (default: %(default)s)")
     args = parser.parse_args(argv)
 
-    print("Welcome to TROPOMI download (MPIC)")
+    print("Welcome to TROPOMI and TEMPO download (MPIC)")
 
     # Use the same download function as callers of the Python API
     try:

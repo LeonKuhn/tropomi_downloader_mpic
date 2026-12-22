@@ -1,6 +1,6 @@
-# TROPOMI downloader (MPIC)
+# TROPOMI and TEMPO L2 downloader (MPIC)
 
-Download full TROPOMI granules from NASA Earthdata into a specified directory
+Download full TROPOMI or TEMPO L2 granules from NASA Earthdata into a specified directory
 structure.
 
 ## Installation
@@ -43,13 +43,29 @@ See also [NASA's credential setup instructions](https://urs.earthdata.nasa.gov/d
 To download NO2 data for a single day (here: 2022-04-06), run:
 
 ```bash
-tropomi_download S5P_L2__NO2____HiR --date 2022-04-06
+tropomi_download S5P_L2__NO2____HiR -v 2 --date 2022-04-06
 ```
+
+For TEMPO Level 2, use the Earthdata short name without the version suffix.
+
+```bash
+tropomi_download TEMPO_NO2_L2 -v V04 -d 2025-06-01
+tropomi_download TEMPO_HCHO_L2 -d 2024-06-01 -v V03
+tropomi_download TEMPO_NO2_L2_NRT -v V02 -d 2026-04-28
+```
+
+The first command stores all scans under `L2/TEMPO_NO2_L2/V04/YYYY/MM/DD/`
+using each granule’s UTC sensing start. Granules overlapping midnight may land
+in the previous day’s folder. The original filenames retain scan and
+granule numbers. Python also requires an explicit version, as in
+`download("TEMPO_NO2_L2", dataset_version="V04", date="2025-06-01")`. See the
+[NASA TEMPO catalog](https://search.earthdata.nasa.gov/search?q=TEMPO)
+for available products and dates.
 
 In order to download orbits within a date range (here: 2022-04-06 to 2022-04-08), including both boundary days, run:
 
 ```bash
-tropomi_download S5P_L2__NO2____HiR \
+tropomi_download S5P_L2__NO2____HiR -v 2 \
   --date_start 2022-04-06 --date_end 2022-04-08
 ```
 
@@ -57,7 +73,7 @@ By default, `tropomi_download` stores the downloaded files in the current workin
 The output directory can be specified using `--output_dir` or `-o`, e.g.:
 
 ```bash
-tropomi_download S5P_L2__NO2____HiR \
+tropomi_download S5P_L2__NO2____HiR -v 2 \
   --date_start 2022-04-06 --date_end 2022-04-08 \
   --output_dir ~/tropomi_data
 ```
@@ -70,7 +86,7 @@ The full table of arguments is given below:
 | `--date`, `-d` | One day, in `YYYY-MM-DD` format | Supply this or both range boundaries |
 | `--date_start`, `-s` | First day of a date range | Required with `--date_end` |
 | `--date_end`, `-e` | Last day of a date range | Required with `--date_start` |
-| `--dataset_version`, `-v` | Earthdata dataset version | `2` |
+| `--dataset_version`, `-v` | Earthdata dataset version | Required |
 | `--output_dir`, `-o` | Root directory for downloaded data | Current working directory |
 | `--threads` | Download threads per directory | `1` |
 
@@ -90,6 +106,7 @@ from tropomi_downloader_mpic import download
 
 download(
     product="S5P_L2__NO2____HiR",
+    dataset_version="2",
     date_start="2022-04-06",
     date_end="2022-04-08",
     output_dir="./data",
